@@ -168,7 +168,33 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: '加入班级失败' }, { status: 500 });
       }
 
-      // 不自动订阅DDL，学生需手动从公有DDL页面添加到"我的DDL"
+      // 加入班级后，自动订阅该班级已有的公有DDL
+      const { data: existingDdls } = await supabase
+        .from('ddls')
+        .select('id, reminder_days_before, reminder_hours_before, reminder_times')
+        .eq('class_id', class_id)
+        .eq('is_public', true)
+        .eq('is_published', true);
+
+      if (existingDdls && existingDdls.length > 0) {
+        const subs = existingDdls.map((ddl: { id: string; reminder_days_before: number; reminder_hours_before: number; reminder_times: unknown[] }) => ({
+          ddl_id: ddl.id,
+          user_id,
+          reminder_days_before: ddl.reminder_days_before ?? 1,
+          reminder_hours_before: ddl.reminder_hours_before ?? 1,
+          reminder_times: ddl.reminder_times ?? [],
+        }));
+        await supabase.from('ddl_subscriptions').upsert(subs, { onConflict: 'ddl_id,user_id' });
+
+        // 也发送 new_ddl 通知
+        const notifs = existingDdls.map((ddl: { id: string }) => ({
+          user_id,
+          ddl_id: ddl.id,
+          type: 'new_ddl',
+          message: `你加入的班级有 ${existingDdls.length} 条公有DDL`,
+        }));
+        await supabase.from('notifications').insert(notifs);
+      }
 
       return NextResponse.json({ membership: data, class: classInfo });
     }

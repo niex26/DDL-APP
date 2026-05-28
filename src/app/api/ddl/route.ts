@@ -439,6 +439,16 @@ export async function POST(request: NextRequest) {
         const studentIds = (members || []).map((m: { user_id: string }) => m.user_id);
 
         if (studentIds.length > 0) {
+          // Auto-subscribe all students in the class to this public DDL
+          const subs = studentIds.map((uid: string) => ({
+            ddl_id: data.id,
+            user_id: uid,
+            reminder_days_before: reminder_days_before ?? 1,
+            reminder_hours_before: reminder_hours_before ?? 1,
+            reminder_times: finalReminderTimes,
+          }));
+          await supabase.from('ddl_subscriptions').upsert(subs, { onConflict: 'ddl_id,user_id' });
+
           // Send new_ddl notifications
           const notifs = studentIds.map((uid: string) => ({
             user_id: uid,
