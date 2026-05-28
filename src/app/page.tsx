@@ -498,9 +498,11 @@ export default function DDLApp() {
   // PWA安装提示
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const isInstalled = localStorage.getItem('pwa_installed') === 'true';
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsStandalone(standalone);
-    if (standalone) return; // 已经是App模式，不显示安装提示
+    const isApp = standalone || isInstalled;
+    setIsStandalone(isApp);
+    if (isApp) return; // 已经是App模式，不显示安装提示
 
     // 页面加载时立即注册SW（PWA安装的前提条件）
     if ('serviceWorker' in navigator) {
@@ -513,6 +515,7 @@ export default function DDLApp() {
 
     // 监听appinstalled事件，安装成功后立即隐藏安装按钮
     const onInstalled = () => {
+      localStorage.setItem('pwa_installed', 'true');
       setIsStandalone(true);
       setInstallPrompt(null);
     };
@@ -561,6 +564,7 @@ export default function DDLApp() {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     if (outcome === 'accepted') {
+      localStorage.setItem('pwa_installed', 'true');
       setIsStandalone(true);
     }
     setInstallPrompt(null);
