@@ -35,16 +35,24 @@ try:
     env_vars = client.get_project_env_vars()
     client.close()
     for env_var in env_vars:
-        print(f"{env_var.key}={env_var.value}")
+        print(str(env_var.key) + "=" + str(env_var.value))
 except Exception as e:
-    print(f"# Error: {e}", file=sys.stderr)
+    print("# Error: " + str(e), file=sys.stderr)
 `;
 
-    const output = execSync(`python3 -c '${pythonCode.replace(/'/g, "'\"'\"'")}'`, {
-      encoding: 'utf-8',
-      timeout: 10000,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    let output: string;
+    try {
+      output = execSync(`python3 -c '${pythonCode.replace(/'/g, "'\"'\"'")}'`, {
+        encoding: 'utf-8',
+        timeout: 15000,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch (execErr: unknown) {
+      const err = execErr as { stdout?: string; stderr?: string; message?: string };
+      // Python may write valid output to stdout even when exit code != 0
+      output = (err.stdout as string) || '';
+      console.error('[loadEnv] Python exec error:', err.stderr || err.message);
+    }
 
     const lines = output.trim().split('\n');
     for (const line of lines) {
@@ -64,8 +72,9 @@ except Exception as e:
     }
 
     envLoaded = true;
-  } catch {
-    // Silently fail
+  } catch (e) {
+    // Log the error but don't crash — callers will get a clearer error from getSupabaseCredentials
+    console.error('[loadEnv] Failed to load environment variables:', e);
   }
 }
 
