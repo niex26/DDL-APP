@@ -503,10 +503,25 @@ export default function DDLApp() {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     if (isStandalone) return; // 已经是App模式，不显示安装提示
 
-    // 提前注册Service Worker，beforeinstallprompt需要SW已注册才能触发
-    if ('serviceWorker' in navigator && !navigator.serviceWorker.controller) {
-      navigator.serviceWorker.register('/api/sw', { scope: '/' }).then(() => {
-        console.log('[PWA] SW注册成功，等待beforeinstallprompt事件');
+    // 提前注册Service Worker，beforeinstallprompt需要SW已激活才能触发
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/api/sw', { scope: '/' }).then(reg => {
+        console.log('[PWA] SW注册成功');
+        // 等待SW激活后再触发beforeinstallprompt检查
+        const waitActive = () => {
+          if (reg.active) {
+            console.log('[PWA] SW已激活，等待beforeinstallprompt事件');
+            return;
+          }
+          if (reg.installing) {
+            reg.installing.addEventListener('statechange', () => {
+              if (reg.active) {
+                console.log('[PWA] SW已激活，等待beforeinstallprompt事件');
+              }
+            });
+          }
+        };
+        waitActive();
       }).catch((err: unknown) => {
         console.warn('[PWA] SW注册失败:', err);
       });
@@ -3890,8 +3905,12 @@ export default function DDLApp() {
                     let guide = '';
                     if (ua.includes('micromessenger') || ua.includes('wxwork')) {
                       guide = '请点击右上角 ··· 按钮，选择「添加到桌面」';
+                    } else if (ua.includes('edg/')) {
+                      guide = '请点击地址栏右侧的安装图标，或点击菜单 → 应用 → 「将此站点作为应用安装」';
                     } else if (ua.includes('safari') && !ua.includes('chrome')) {
                       guide = '请点击底部分享按钮，选择「添加到主屏幕」';
+                    } else if (ua.includes('chrome')) {
+                      guide = '请点击地址栏右侧的安装图标，或点击菜单 → 「安装DDL」';
                     } else {
                       guide = '请点击浏览器菜单，选择「安装应用」或「添加到主屏幕」';
                     }
