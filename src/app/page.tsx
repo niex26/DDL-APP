@@ -735,8 +735,23 @@ export default function DDLApp() {
     }
 
     // 注册SW（如果还没注册）
-    navigator.serviceWorker.register('/api/sw', { scope: '/' }).then((reg) => {
+    navigator.serviceWorker.register('/api/sw', { scope: '/' }).then(async (reg) => {
       console.log('[AutoInit] SW已注册');
+      
+      // 如果通知权限未请求，主动请求（用户登录后引导授权）
+      if ('Notification' in window && Notification.permission === 'default') {
+        try {
+          const perm = await Notification.requestPermission();
+          setPushStatus(perm as 'default' | 'granted' | 'denied');
+          if (perm !== 'granted') {
+            console.log('[AutoInit] 用户拒绝了通知权限');
+            return;
+          }
+        } catch {
+          console.warn('[AutoInit] 请求通知权限失败');
+          return;
+        }
+      }
       
       // 如果已授权通知，自动订阅推送
       if (Notification.permission === 'granted' && 'PushManager' in window) {

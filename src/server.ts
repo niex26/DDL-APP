@@ -20,6 +20,8 @@ function startPushAlarmChecker() {
       const data = await response.json();
       if (data.sent > 0) {
         console.log(`[PushAlarm] 已发送 ${data.sent} 条推送通知`);
+      } else {
+        console.log(`[PushAlarm] 检查完毕: ${data.message || '无到期闹铃'}`);
       }
     } catch (err) {
       console.error('[PushAlarm] 定时检查失败:', err);
