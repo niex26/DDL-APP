@@ -502,6 +502,15 @@ export default function DDLApp() {
     setIsStandalone(standalone);
     if (standalone) return; // 已经是App模式，不显示安装提示
 
+    // 页面加载时立即注册SW（PWA安装的前提条件）
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/api/sw', { scope: '/' }).then(reg => {
+        console.log('[PWA] SW注册成功, state:', reg.active ? 'active' : reg.installing ? 'installing' : 'waiting');
+      }).catch(err => {
+        console.warn('[PWA] SW注册失败:', err);
+      });
+    }
+
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
@@ -527,11 +536,22 @@ export default function DDLApp() {
   }, [user]);
 
   const handleInstallApp = async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {
+      // 浏览器不支持PWA安装，提示手动添加
+      const ua = navigator.userAgent;
+      if (/MicroMessenger/i.test(ua)) {
+        alert('请点击右上角 ··· → 添加到桌面');
+      } else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) {
+        alert('请点击底部分享按钮 → 添加到主屏幕');
+      } else {
+        alert('请点击地址栏右侧的安装图标，或在菜单中选择"安装应用"');
+      }
+      return;
+    }
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     if (outcome === 'accepted') {
-      setIsStandalone(true); // 安装成功后隐藏按钮
+      setIsStandalone(true);
     }
     setInstallPrompt(null);
   };
