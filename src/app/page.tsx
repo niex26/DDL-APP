@@ -511,12 +511,22 @@ export default function DDLApp() {
       });
     }
 
+    // 监听appinstalled事件，安装成功后立即隐藏安装按钮
+    const onInstalled = () => {
+      setIsStandalone(true);
+      setInstallPrompt(null);
+    };
+    window.addEventListener('appinstalled', onInstalled);
+
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
   }, []);
 
   // 登录后自动弹出推送引导（只弹一次）
