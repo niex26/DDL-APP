@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDL通知诊断</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #1E1E2E; color: #E2E8F0; }
+h1 { color: #F59E0B; margin-bottom: 16px; font-size: 20px; }
+.card { background: #2D2D3F; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+.card p { margin: 6px 0; line-height: 1.6; }
+.success { color: #10B981; font-weight: 600; }
+.fail { color: #EF4444; font-weight: 600; }
+.warn { color: #F59E0B; font-weight: 600; }
+button { background: #F59E0B; color: #1E1E2E; border: none; padding: 14px 28px; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px; }
+button:active { transform: scale(0.98); }
+#log { background: #1a1a2e; padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.8; white-space: pre-wrap; margin-top: 12px; min-height: 100px; }
+</style>
+</head>
+<body>
+<h1>DDL通知诊断</h1>
+
+<div class="card">
+  <p><strong>当前状态：</strong></p>
+  <p>通知权限: <span id="perm">检测中...</span></p>
+  <p>SW注册: <span id="sw">未检测</span></p>
+</div>
+
+<button onclick="test1()">测试1: 最简单的通知 (new Notification)</button>
+<button onclick="test2()">测试2: SW通知 (showNotification)</button>
+<button onclick="test3()">测试3: 完整开启流程</button>
+<button style="background:#EF4444; color:white; font-size:14px;" onclick="resetAll()">重置所有SW和权限</button>
+
+<div id="log"></div>
+
+<script>
+const permEl = document.getElementById('perm');
+const swEl = document.getElementById('sw');
+
+function log(msg) {
+  document.getElementById('log').textContent += msg + '\n';
+}
+
+function updatePerm() {
+  const p = Notification.permission;
+  permEl.textContent = p;
+  permEl.className = p === 'granted' ? 'success' : p === 'denied' ? 'fail' : '';
+}
+updatePerm();
+
+// 测试1: 最简单的 new Notification
+async function test1() {
+  document.getElementById('log').textContent = '';
+  log('=== 测试1: new Notification() ===');
+  log('Notification.permission = ' + Notification.permission);
+  
+  if (Notification.permission === 'default') {
+    log('请求权限...');
+    const result = await Notification.requestPermission();
+    log('权限结果: ' + result);
+    updatePerm();
+  }
+  
+  if (Notification.permission !== 'granted') {
+    log('❌ 权限未授予! 当前: ' + Notification.permission);
+    log('');
+    log('请这样操作:');
+    log('1. 点击地址栏左侧 🔒 锁图标');
+    log('2. 找到"通知"，改为"允许"');
+    log('3. 刷新本页面后重试');
+    return;
+  }
+  
+  try {
+    const n = new Notification('DDL测试通知', {
+      body: '如果你看到这条消息，说明通知功能正常！',
+      tag: 'test-simple',
+      requireInteraction: true
+    });
+    n.onerror = (e) => log('❌ 通知错误事件: ' + JSON.stringify(e));
+    n.onshow = () => log('✅ 通知显示成功！你应该能在右下角看到');
+    n.onclick = () => { log('通知被点击'); n.close(); };
+    log('通知已创建，等待显示...');
+  } catch(e) {
+    log('❌ 创建通知失败: ' + e.name + ' - ' + e.message);
+  }
+}
+
+// 测试2: SW的showNotification
+async function test2() {
+  document.getElementById('log').textContent = '';
+  log('=== 测试2: registration.showNotification() ===');
+  
+  let reg;
+  try {
+    reg = await navigator.serviceWorker.register('/api/sw', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    swEl.textContent = '已注册 ✅';
+    swEl.className = 'success';
+    log('✅ SW已激活, scope=' + reg.scope);
+  } catch(e) {
+    log('❌ SW注册失败: ' + e.message);
+    swEl.textContent = '失败 ❌';
+    swEl.className = 'fail';
+    return;
+  }
+  
+  try {
+    reg.showNotification('DDL测试通知(SW)', {
+      body: '如果你看到这条消息，SW通知功能正常！',
+      tag: 'test-sw',
+      requireInteraction: true,
+      data: { url: '/' }
+    });
+    log('✅ showNotification已调用，等待显示...');
+  } catch(e) {
+    log('❌ showNotification失败: ' + e.name + ' - ' + e.message);
+  }
+}
+
+// 测试3: 完整流程
+async function test3() {
+  document.getElementById('log').textContent = '';
+  log('=== 完整通知开启流程 ===');
+  
+  // 1. 权限
+  log('\n[1/3] 通知权限...');
+  if (Notification.permission !== 'granted') {
+    const result = await Notification.requestPermission();
+    log('  权限结果: ' + result);
+    updatePerm();
+    if (result !== 'granted') {
+      log('  ❌ 需要允许通知才能继续');
+      return;
+    }
+  }
+  log('  ✅ 通知权限已授予');
+  
+  // 2. 注册SW
+  log('\n[2/3] 注册Service Worker...');
+  let reg;
+  try {
+    // 清除旧SW
+    const oldRegs = await navigator.serviceWorker.getRegistrations();
+    for (const r of oldRegs) {
+      await r.unregister();
+      log('  已注销旧SW: ' + r.scope);
+    }
+    reg = await navigator.serviceWorker.register('/api/sw', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    swEl.textContent = '已注册 ✅';
+    log('  ✅ SW已激活');
+  } catch(e) {
+    log('  ❌ SW失败: ' + e.message);
+    return;
+  }
+  
+  // 3. 发送测试通知
+  log('\n[3/3] 发送测试通知...');
+  try {
+    reg.showNotification('DDL提醒已开启！', {
+      body: '你已成功开启通知，DDL到期时会在这里提醒你。',
+      tag: 'ddl-setup-complete',
+      requireInteraction: true,
+      data: { url: '/' }
+    });
+    log('  ✅ 通知已发送');
+  } catch(e) {
+    log('  ❌ 发送失败: ' + e.message);
+    // 回退到 new Notification
+    log('  尝试回退方案(new Notification)...');
+    try {
+      new Notification('DDL提醒已开启！', {
+        body: '你已成功开启通知',
+        tag: 'ddl-setup-fallback'
+      });
+      log('  ✅ 回退方案成功');
+    } catch(e2) {
+      log('  ❌ 回退也失败: ' + e2.message);
+    }
+  }
+  
+  log('\n=== 流程结束 ===');
+  log('如果你没看到任何通知弹窗，可能是:');
+  log('1. Windows通知设置中Edge被禁了');
+  log('2. Windows专注助手/勿扰模式开了');
+  log('3. 请检查: Windows设置 → 系统 → 通知 → 确保Edge的通知开关是开着的');
+}
+
+async function resetAll() {
+  document.getElementById('log').textContent = '';
+  log('正在重置...');
+  
+  // 注销所有SW
+  const regs = await navigator.serviceWorker.getRegistrations();
+  for (const r of regs) {
+    await r.unregister();
+    log('已注销SW: ' + r.scope);
+  }
+  
+  // 清除所有缓存
+  if ('caches' in window) {
+    const names = await caches.keys();
+    for (const n of names) {
+      await caches.delete(n);
+      log('已清除缓存: ' + n);
+    }
+  }
+  
+  swEl.textContent = '未注册';
+  swEl.className = '';
+  log('重置完成，刷新页面后重试');
+}
+</script>
+</body>
+</html>
