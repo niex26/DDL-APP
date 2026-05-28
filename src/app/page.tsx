@@ -454,7 +454,7 @@ export default function DDLApp() {
   const [alarmShowCount, setAlarmShowCount] = useState(0); // 渲染用的展示次数
   const lastAlarmShowTimeRef = useRef(0); // 上次弹窗出现的时间
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [isStandalone, setIsStandalone] = useState<boolean | null>(null); // null=未检测, false=浏览器, true=已安装
   const [showPushGuide, setShowPushGuide] = useState(false);
   const alarmAutoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkAlarmsRef = useRef<() => Promise<void>>(() => Promise.resolve()); // 最新checkAlarms引用
@@ -498,13 +498,13 @@ export default function DDLApp() {
   // PWA安装提示
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (isStandalone) return; // 已经是App模式，不显示安装提示
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    setIsStandalone(standalone);
+    if (standalone) return; // 已经是App模式，不显示安装提示
 
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
-      setShowInstallBanner(true);
     };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
@@ -531,7 +531,7 @@ export default function DDLApp() {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     if (outcome === 'accepted') {
-      setShowInstallBanner(false);
+      setIsStandalone(true); // 安装成功后隐藏按钮
     }
     setInstallPrompt(null);
   };
@@ -3396,8 +3396,8 @@ export default function DDLApp() {
       <div style={{ background: '#fff', borderRadius: '12px', padding: '16px', marginBottom: '12px' }}>
         <h4 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px' }}>提醒通知</h4>
         
-        {/* PWA安装提示 */}
-        {showInstallBanner && (
+        {/* PWA安装提示 - 始终显示（已安装为App后隐藏） */}
+        {isStandalone === false && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#FFF7ED', borderRadius: '10px', marginBottom: '10px', border: '1px solid #F59E0B' }}>
             <div>
               <div style={{ fontSize: '14px', fontWeight: 600 }}>安装DDL到手机桌面</div>
