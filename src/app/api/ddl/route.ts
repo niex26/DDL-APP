@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
 
         query = supabase
           .from('ddls')
-          .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url), classes(id, name)')
+          .select('*, users!ddls_created_by_fkey(name, role, avatar_url), classes(id, name)')
           .eq('is_public', true)
           .eq('is_published', true)
           .in('class_id', classIds);
@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
         // Teacher sees all public DDLs they created
         query = supabase
           .from('ddls')
-          .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url), classes(id, name)')
+          .select('*, users!ddls_created_by_fkey(name, role, avatar_url), classes(id, name)')
           .eq('is_public', true)
           .eq('is_published', true)
           .eq('created_by', user_id);
@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
       // First get user's private DDLs
       const { data: privateDdls, error: privateError } = await supabase
         .from('ddls')
-        .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url)')
+        .select('*, users!ddls_created_by_fkey(name, role, avatar_url)')
         .eq('created_by', user_id)
         .eq('is_public', false);
 
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       // Then get subscribed public DDLs only (private DDLs are already included above)
       const { data: subscriptions, error: subError } = await supabase
         .from('ddl_subscriptions')
-        .select('ddl_id, is_completed, completed_at, reminder_days_before, reminder_hours_before, reminder_times, ddls(*, users!ddls_created_by_users_id_fk(name, role, avatar_url))')
+        .select('ddl_id, is_completed, completed_at, reminder_days_before, reminder_hours_before, reminder_times, ddls(*, users!ddls_created_by_fkey(name, role, avatar_url))')
         .eq('user_id', user_id);
 
       if (subError) {
@@ -214,7 +214,7 @@ export async function GET(request: NextRequest) {
       // All DDLs
       query = supabase
         .from('ddls')
-        .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url)')
+        .select('*, users!ddls_created_by_fkey(name, role, avatar_url)')
         .eq('is_published', true);
     }
 
@@ -409,7 +409,7 @@ export async function POST(request: NextRequest) {
           reminder_times: finalReminderTimes,
           class_id: cid,
         })
-        .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url)')
+        .select('*, users!ddls_created_by_fkey(name, role, avatar_url)')
         .single();
 
       if (error) {

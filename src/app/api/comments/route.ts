@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('comments')
-      .select('*, users!comments_user_id_users_id_fk(name, role, avatar_url)')
+      .select('*, users!comments_user_id_fkey(name, role, avatar_url)')
       .eq('ddl_id', ddl_id)
       .order('created_at', { ascending: true });
 
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     if (parentIds.length > 0) {
       const { data: parentComments } = await supabase
         .from('comments')
-        .select('id, users!comments_user_id_users_id_fk(name)')
+        .select('id, users!comments_user_id_fkey(name)')
         .in('id', parentIds);
 
       if (parentComments) {

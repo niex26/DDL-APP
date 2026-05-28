@@ -38,7 +38,7 @@ export async function GET(
 
     const { data, error } = await supabase
       .from('ddls')
-      .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url), classes(id, name)')
+      .select('*, users!ddls_created_by_fkey(name, role, avatar_url), classes(id, name)')
       .eq('id', id)
       .single();
 
@@ -210,7 +210,7 @@ export async function PUT(
       .from('ddls')
       .update(updateData)
       .eq('id', id)
-      .select('*, users!ddls_created_by_users_id_fk(name, role, avatar_url), classes(id, name)')
+      .select('*, users!ddls_created_by_fkey(name, role, avatar_url), classes(id, name)')
       .single();
 
     if (error) {
