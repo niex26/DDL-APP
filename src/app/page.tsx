@@ -455,8 +455,6 @@ export default function DDLApp() {
   const lastAlarmShowTimeRef = useRef(0); // 上次弹窗出现的时间
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
-  const [canInstall, setCanInstall] = useState(false); // 是否支持PWA安装
-  const [showInstallDialog, setShowInstallDialog] = useState(false);
   const [showPushGuide, setShowPushGuide] = useState(false);
   const alarmAutoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkAlarmsRef = useRef<() => Promise<void>>(() => Promise.resolve()); // 最新checkAlarms引用
@@ -497,46 +495,18 @@ export default function DDLApp() {
     }
   }, []);
 
-  // PWA安装提示 - 提前注册Service Worker以触发beforeinstallprompt
+  // PWA安装提示
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     if (isStandalone) return; // 已经是App模式，不显示安装提示
 
-    // 提前注册Service Worker，beforeinstallprompt需要SW已激活才能触发
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/api/sw', { scope: '/' }).then(reg => {
-        console.log('[PWA] SW注册成功');
-        // 等待SW激活后再触发beforeinstallprompt检查
-        const waitActive = () => {
-          if (reg.active) {
-            console.log('[PWA] SW已激活，等待beforeinstallprompt事件');
-            return;
-          }
-          if (reg.installing) {
-            reg.installing.addEventListener('statechange', () => {
-              if (reg.active) {
-                console.log('[PWA] SW已激活，等待beforeinstallprompt事件');
-              }
-            });
-          }
-        };
-        waitActive();
-      }).catch((err: unknown) => {
-        console.warn('[PWA] SW注册失败:', err);
-      });
-    }
-
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
-      setCanInstall(true);
       setShowInstallBanner(true);
     };
     window.addEventListener('beforeinstallprompt', handler);
-    // 即使没有 beforeinstallprompt 事件，也始终显示安装引导
-    // 非 Chrome 环境（如企业微信）需要手动添加到桌面
-    setShowInstallBanner(true);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
@@ -3428,17 +3398,15 @@ export default function DDLApp() {
         
         {/* PWA安装提示 */}
         {showInstallBanner && (
-          <div style={{ padding: '12px', background: '#FFF7ED', borderRadius: '10px', marginBottom: '10px', border: '1px solid #F59E0B' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 600 }}>添加DDL到手机桌面</div>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>像App一样使用，关闭浏览器也有更可靠的提醒</div>
-              </div>
-              <button onClick={() => setShowInstallDialog(true)}
-                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                添加到桌面
-              </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#FFF7ED', borderRadius: '10px', marginBottom: '10px', border: '1px solid #F59E0B' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 600 }}>安装DDL到手机桌面</div>
+              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>像App一样使用，关闭浏览器也有更可靠的提醒</div>
             </div>
+            <button onClick={handleInstallApp}
+              style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              安装
+            </button>
           </div>
         )}
 
@@ -3878,58 +3846,6 @@ export default function DDLApp() {
         </div>
       )}
 
-      {/* 安装确认弹窗 */}
-      {showInstallDialog && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
-          onClick={() => setShowInstallDialog(false)}>
-          <div style={{ background: '#fff', borderRadius: '20px 20px 0 0', padding: '24px 20px 32px', width: '100%', maxWidth: '480px', animation: 'slideUp 0.3s ease-out' }}
-            onClick={e => e.stopPropagation()}>
-            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: '#E2E8F0', margin: '0 auto 20px' }} />
-            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: 'linear-gradient(135deg, #F59E0B, #D97706)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 700, color: '#fff', margin: '0 auto 12px' }}>D</div>
-              <div style={{ fontSize: '17px', fontWeight: 600, color: '#1E1E2E' }}>安装 DDL 到桌面</div>
-              <div style={{ fontSize: '14px', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>
-                {canInstall
-                  ? <>点击确认安装，添加到桌面后<br/>关闭浏览器也能收到截止日期提醒</>
-                  : <>安装后可像App一样使用<br/>关闭浏览器也能收到截止日期提醒</>}
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button
-                onClick={async () => {
-                  if (canInstall && installPrompt) {
-                    await handleInstallApp();
-                  } else {
-                    // 非Chrome环境：引导用户通过浏览器菜单安装
-                    const ua = navigator.userAgent.toLowerCase();
-                    let guide = '';
-                    if (ua.includes('micromessenger') || ua.includes('wxwork')) {
-                      guide = '请点击右上角 ··· 按钮，选择「添加到桌面」';
-                    } else if (ua.includes('edg/')) {
-                      guide = '请点击地址栏右侧的安装图标，或点击菜单 → 应用 → 「将此站点作为应用安装」';
-                    } else if (ua.includes('safari') && !ua.includes('chrome')) {
-                      guide = '请点击底部分享按钮，选择「添加到主屏幕」';
-                    } else if (ua.includes('chrome')) {
-                      guide = '请点击地址栏右侧的安装图标，或点击菜单 → 「安装DDL」';
-                    } else {
-                      guide = '请点击浏览器菜单，选择「安装应用」或「添加到主屏幕」';
-                    }
-                    alert(guide);
-                  }
-                  setShowInstallDialog(false);
-                }}
-                style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '16px', fontWeight: 600, cursor: 'pointer' }}>
-                {canInstall ? '确认安装' : '了解安装方式'}
-              </button>
-              <button
-                onClick={() => setShowInstallDialog(false)}
-                style={{ width: '100%', padding: '12px', borderRadius: '12px', border: 'none', background: 'transparent', color: '#64748B', fontSize: '14px', cursor: 'pointer' }}>
-                暂不安装
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
