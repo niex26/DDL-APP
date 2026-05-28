@@ -456,6 +456,7 @@ export default function DDLApp() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [canInstall, setCanInstall] = useState(false); // 是否支持PWA安装
+  const [showInstallDialog, setShowInstallDialog] = useState(false);
   const [showPushGuide, setShowPushGuide] = useState(false);
   const alarmAutoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkAlarmsRef = useRef<() => Promise<void>>(() => Promise.resolve()); // 最新checkAlarms引用
@@ -3409,28 +3410,10 @@ export default function DDLApp() {
                 <div style={{ fontSize: '14px', fontWeight: 600 }}>添加DDL到手机桌面</div>
                 <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>像App一样使用，关闭浏览器也有更可靠的提醒</div>
               </div>
-              {canInstall ? (
-                <button onClick={handleInstallApp}
-                  style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  安装
-                </button>
-              ) : (
-                <button onClick={() => {
-                  const ua = navigator.userAgent;
-                  const isWeChat = /MicroMessenger/i.test(ua);
-                  const isSafari = /Safari/i.test(ua) && !/Chrome/i.test(ua);
-                  if (isWeChat) {
-                    alert('在微信/企业微信中：\n\n1. 点击右上角 ··· 按钮\n2. 选择「添加到桌面」或「在浏览器中打开」后添加\n\n提示：在浏览器中打开后可获取更好的安装体验');
-                  } else if (isSafari) {
-                    alert('在Safari中：\n\n1. 点击底部分享按钮 ⬆️\n2. 选择「添加到主屏幕」\n3. 点击「添加」即可');
-                  } else {
-                    alert('安装方法：\n\n1. 点击浏览器菜单（右上角 ⋮ 或 ⋯）\n2. 选择「安装应用」或「添加到主屏幕」\n3. 确认安装即可\n\n安装后可像App一样使用，关闭浏览器也能收到提醒');
-                  }
-                }}
-                  style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #F59E0B', background: '#fff', color: '#F59E0B', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  添加
-                </button>
-              )}
+              <button onClick={() => setShowInstallDialog(true)}
+                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                添加到桌面
+              </button>
             </div>
           </div>
         )}
@@ -3867,6 +3850,39 @@ export default function DDLApp() {
             >
               暂不需要
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 安装确认弹窗 */}
+      {showInstallDialog && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+          onClick={() => setShowInstallDialog(false)}>
+          <div style={{ background: '#fff', borderRadius: '20px 20px 0 0', padding: '24px 20px 32px', width: '100%', maxWidth: '480px', animation: 'slideUp 0.3s ease-out' }}
+            onClick={e => e.stopPropagation()}>
+            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: '#E2E8F0', margin: '0 auto 20px' }} />
+            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+              <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: 'linear-gradient(135deg, #F59E0B, #D97706)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 700, color: '#fff', margin: '0 auto 12px' }}>D</div>
+              <div style={{ fontSize: '17px', fontWeight: 600, color: '#1E1E2E' }}>安装 DDL 到桌面</div>
+              <div style={{ fontSize: '14px', color: '#64748B', marginTop: '6px', lineHeight: 1.5 }}>安装后可像App一样使用<br/>关闭浏览器也能收到截止日期提醒</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                onClick={async () => {
+                  if (canInstall && installPrompt) {
+                    await handleInstallApp();
+                  }
+                  setShowInstallDialog(false);
+                }}
+                style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '16px', fontWeight: 600, cursor: 'pointer' }}>
+                {canInstall ? '确认安装' : '确定'}
+              </button>
+              <button
+                onClick={() => setShowInstallDialog(false)}
+                style={{ width: '100%', padding: '12px', borderRadius: '12px', border: 'none', background: 'transparent', color: '#64748B', fontSize: '14px', cursor: 'pointer' }}>
+                暂不安装
+              </button>
+            </div>
           </div>
         </div>
       )}
