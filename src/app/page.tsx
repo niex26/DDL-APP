@@ -455,6 +455,7 @@ export default function DDLApp() {
   const lastAlarmShowTimeRef = useRef(0); // 上次弹窗出现的时间
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [canInstall, setCanInstall] = useState(false); // 是否支持PWA安装
   const [showPushGuide, setShowPushGuide] = useState(false);
   const alarmAutoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const checkAlarmsRef = useRef<() => Promise<void>>(() => Promise.resolve()); // 最新checkAlarms引用
@@ -504,9 +505,13 @@ export default function DDLApp() {
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
+      setCanInstall(true);
       setShowInstallBanner(true);
     };
     window.addEventListener('beforeinstallprompt', handler);
+    // 即使没有 beforeinstallprompt 事件，也始终显示安装引导
+    // 非 Chrome 环境（如企业微信）需要手动添加到桌面
+    setShowInstallBanner(true);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
@@ -3398,15 +3403,35 @@ export default function DDLApp() {
         
         {/* PWA安装提示 */}
         {showInstallBanner && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#FFF7ED', borderRadius: '10px', marginBottom: '10px', border: '1px solid #F59E0B' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 600 }}>安装DDL到手机桌面</div>
-              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>像App一样使用，关闭浏览器也有更可靠的提醒</div>
+          <div style={{ padding: '12px', background: '#FFF7ED', borderRadius: '10px', marginBottom: '10px', border: '1px solid #F59E0B' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>添加DDL到手机桌面</div>
+                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>像App一样使用，关闭浏览器也有更可靠的提醒</div>
+              </div>
+              {canInstall ? (
+                <button onClick={handleInstallApp}
+                  style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  安装
+                </button>
+              ) : (
+                <button onClick={() => {
+                  const ua = navigator.userAgent;
+                  const isWeChat = /MicroMessenger/i.test(ua);
+                  const isSafari = /Safari/i.test(ua) && !/Chrome/i.test(ua);
+                  if (isWeChat) {
+                    alert('在微信/企业微信中：\n\n1. 点击右上角 ··· 按钮\n2. 选择「添加到桌面」或「在浏览器中打开」后添加\n\n提示：在浏览器中打开后可获取更好的安装体验');
+                  } else if (isSafari) {
+                    alert('在Safari中：\n\n1. 点击底部分享按钮 ⬆️\n2. 选择「添加到主屏幕」\n3. 点击「添加」即可');
+                  } else {
+                    alert('安装方法：\n\n1. 点击浏览器菜单（右上角 ⋮ 或 ⋯）\n2. 选择「安装应用」或「添加到主屏幕」\n3. 确认安装即可\n\n安装后可像App一样使用，关闭浏览器也能收到提醒');
+                  }
+                }}
+                  style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #F59E0B', background: '#fff', color: '#F59E0B', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  添加
+                </button>
+              )}
             </div>
-            <button onClick={handleInstallApp}
-              style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: '#F59E0B', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              安装
-            </button>
           </div>
         )}
 
