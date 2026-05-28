@@ -30,13 +30,15 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-    ).then(() => self.clients.claim()).then(() => startAlarmPolling())
+    ).then(() => self.clients.claim()).then(() => startAlarmPolling()))
   );
 });
 
 // ==================== Fetch (Network First + Cache Fallback) ====================
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  // 每次fetch唤醒SW时顺便检查闹铃
+  checkAlarmsOnWake();
   if (url.pathname.startsWith('/api/')) return;
   if (event.request.method !== 'GET') return;
   event.respondWith(
@@ -56,6 +58,7 @@ self.addEventListener('fetch', (event) => {
 
 // ==================== Push (接收服务端推送) ====================
 self.addEventListener('push', (event) => {
+  checkAlarmsOnWake(); // push唤醒时也检查闹铃
   let data = { title: 'DDL提醒', body: '你有一个DDL即将到期！', icon: '/icon-192.png', tag: 'ddl-alarm' };
   if (event.data) {
     try { data = { ...data, ...event.data.json() }; } catch (e) { data.body = event.data.text() || data.body; }
@@ -95,6 +98,7 @@ self.addEventListener('notificationclick', (event) => {
 // ==================== SW 闹铃轮询（核心功能） ====================
 let alarmPollingTimer = null;
 let knownAlarmIds = new Set(); // 已通知过的alarm ID，避免重复通知
+let lastAlarmCheck = 0; // 上次检查时间戳，防止过于频繁
 
 function startAlarmPolling() {
   if (alarmPollingTimer) return;
@@ -103,7 +107,16 @@ function startAlarmPolling() {
   alarmPollingTimer = setInterval(checkAlarmsFromSW, 30000); // 每30秒检查
 }
 
+// SW被唤醒时立即检查闹铃（不管什么事件唤醒的）
+function checkAlarmsOnWake() {
+  const now = Date.now();
+  // 至少间隔10秒，避免频繁检查
+  if (now - lastAlarmCheck < 10000) return;
+  checkAlarmsFromSW();
+}
+
 async function checkAlarmsFromSW() {
+  lastAlarmCheck = Date.now();
   try {
     // 从所有打开的client中获取userId
     const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

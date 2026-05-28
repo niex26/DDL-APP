@@ -720,6 +720,66 @@ export default function DDLApp() {
     }
   }, []);
 
+  // 登录后自动初始化SW和推送（静默，不弹窗）
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    if (!('serviceWorker' in navigator)) return;
+    
+    // 检查通知权限状态
+    if ('Notification' in window) {
+      setPushStatus(Notification.permission as 'default' | 'granted' | 'denied');
+    }
+
+    // 注册SW（如果还没注册）
+    navigator.serviceWorker.register('/api/sw', { scope: '/' }).then((reg) => {
+      console.log('[AutoInit] SW已注册');
+      
+      // 如果已授权通知，自动订阅推送
+      if (Notification.permission === 'granted' && 'PushManager' in window) {
+        reg.pushManager.getSubscription().then((existing) => {
+          if (existing) {
+            pushSubscriptionRef.current = existing;
+            pushRegisteredRef.current = true;
+            console.log('[AutoInit] 已有推送订阅');
+            return;
+          }
+          // 没有订阅则创建
+          fetch('/api/push/subscribe').then(r => r.json()).then(({ vapidPublicKey }) => {
+            if (!vapidPublicKey) return;
+            const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
+            return reg.pushManager!.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: applicationServerKey as unknown as BufferSource,
+            });
+          }).then((subscription) => {
+            if (!subscription) return;
+            pushSubscriptionRef.current = subscription;
+            // 保存到服务器
+            return fetch('/api/push/subscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ user_id: user.id, subscription: subscription.toJSON() }),
+            });
+          }).then((res) => {
+            if (res?.ok) {
+              pushRegisteredRef.current = true;
+              console.log('[AutoInit] 推送订阅自动保存成功');
+            }
+          }).catch((err) => {
+            console.warn('[AutoInit] 推送订阅失败:', err);
+          });
+        });
+      }
+      
+      // 通知SW开始闹铃轮询
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'START_ALARM_POLLING' });
+      }
+    }).catch((err) => {
+      console.warn('[AutoInit] SW注册失败:', err);
+    });
+  }, [user]);
+
   // Create DDL modal
   const [showCreateDDL, setShowCreateDDL] = useState(false);
   const [createType, setCreateType] = useState<'public' | 'private'>('private');
