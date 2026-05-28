@@ -522,6 +522,8 @@ export default function DDLApp() {
     window.addEventListener('appinstalled', onInstalled);
 
     const handler = (e: Event) => {
+      // 已安装过则忽略
+      if (localStorage.getItem('pwa_installed') === 'true') return;
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
@@ -563,10 +565,9 @@ export default function DDLApp() {
     }
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
-    if (outcome === 'accepted') {
-      localStorage.setItem('pwa_installed', 'true');
-      setIsStandalone(true);
-    }
+    // 无论outcome如何，都标记已安装（防止重复安装）
+    localStorage.setItem('pwa_installed', 'true');
+    setIsStandalone(true);
     setInstallPrompt(null);
   };
 
