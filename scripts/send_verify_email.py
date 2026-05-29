@@ -21,19 +21,29 @@ def send_verify_email(to_email: str, code: str, code_type: str = "register") -> 
         发送结果字典
     """
     try:
-        # 尝试从集成获取邮件配置
-        from coze_workload_identity import Client
-        client = Client()
-        email_credential = client.get_integration_credential("integration-email-imap-smtp")
-        config = json.loads(email_credential)
+        # 优先从环境变量读取网易163邮箱配置
+        import os
+        smtp_server = os.environ.get("SMTP_SERVER", "smtp.163.com")
+        smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+        account = os.environ.get("SMTP_ACCOUNT", "")
+        auth_code = os.environ.get("SMTP_AUTH_CODE", "")
         
-        smtp_server = config["smtp_server"]
-        smtp_port = config["smtp_port"]
-        account = config["account"]
-        auth_code = config["auth_code"]
+        if not account or not auth_code:
+            # 环境变量未配置，尝试从集成获取
+            from coze_workload_identity import Client
+            client = Client()
+            email_credential = client.get_integration_credential("integration-email-imap-smtp")
+            config = json.loads(email_credential)
+            smtp_server = config.get("smtp_server", smtp_server)
+            smtp_port = int(config.get("smtp_port", smtp_port))
+            account = config.get("account", account)
+            auth_code = config.get("auth_code", auth_code)
+            client.close()
+        
+        if not account or not auth_code:
+            return {"status": "error", "message": "邮件服务未配置：请设置环境变量 SMTP_ACCOUNT 和 SMTP_AUTH_CODE", "code": "NO_SMTP_CONFIG"}
         
     except Exception as e:
-        # 集成未配置，返回失败
         return {"status": "error", "message": f"邮件服务未配置: {str(e)}", "code": "NO_SMTP_CONFIG"}
     
     type_label = "注册" if code_type == "register" else "重置密码"
