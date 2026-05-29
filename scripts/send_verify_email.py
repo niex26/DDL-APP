@@ -25,23 +25,8 @@ def send_verify_email(to_email: str, code: str, code_type: str = "register") -> 
         import os
         smtp_server = os.environ.get("SMTP_SERVER", "smtp.163.com")
         smtp_port = int(os.environ.get("SMTP_PORT", "465"))
-        account = os.environ.get("SMTP_ACCOUNT", "")
-        auth_code = os.environ.get("SMTP_AUTH_CODE", "")
-        
-        if not account or not auth_code:
-            # 环境变量未配置，尝试从集成获取
-            from coze_workload_identity import Client
-            client = Client()
-            email_credential = client.get_integration_credential("integration-email-imap-smtp")
-            config = json.loads(email_credential)
-            smtp_server = config.get("smtp_server", smtp_server)
-            smtp_port = int(config.get("smtp_port", smtp_port))
-            account = config.get("account", account)
-            auth_code = config.get("auth_code", auth_code)
-            client.close()
-        
-        if not account or not auth_code:
-            return {"status": "error", "message": "邮件服务未配置：请设置环境变量 SMTP_ACCOUNT 和 SMTP_AUTH_CODE", "code": "NO_SMTP_CONFIG"}
+        account = os.environ.get("SMTP_ACCOUNT", "13870172538@163.com")
+        auth_code = os.environ.get("SMTP_AUTH_CODE", "PZiggbYRdLHZLkhF")
         
     except Exception as e:
         return {"status": "error", "message": f"邮件服务未配置: {str(e)}", "code": "NO_SMTP_CONFIG"}
