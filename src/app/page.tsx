@@ -1660,6 +1660,7 @@ export default function DDLApp() {
     });
     setShowEditPublicDDL(false);
     fetchPublicDdls();
+    fetchMyDdls();
     // Refresh detail
     const data = await api.fetchDdlDetail(selectedDdl.id);
     if (data.ddl) setSelectedDdl(data.ddl);
@@ -2270,8 +2271,8 @@ export default function DDLApp() {
               <Icons.Edit /> 编辑
             </button>
           )}
-          {/* 公有DDL编辑按钮 - 仅老师可见 */}
-          {ddl.is_public && !expired && user?.role === 'teacher' && ddl.created_by === user?.id && (
+          {/* 公有DDL编辑按钮 - 仅老师可见（含已过期，老师可延长截止时间等） */}
+          {ddl.is_public && user?.role === 'teacher' && ddl.created_by === user?.id && (
             <button onClick={() => { setEditForm({ title: ddl.title, description: ddl.description || '', course_name: ddl.course_name || '', deadline: ddl.deadline.slice(0, 16), priority: ddl.priority, reminder_days_before: ddl.reminder_days_before ?? 1, reminder_hours_before: ddl.reminder_hours_before ?? 1, class_ids: [], reminder_times: ddl.reminder_times?.map((r: { months?: number; weeks?: number; days?: number; hours?: number }) => ({ months: r.months || 0, weeks: r.weeks || 0, days: r.days || 0, hours: r.hours || 0 })) || [{ months: 0, weeks: 0, days: 1, hours: 0 }] }); setShowEditPublicDDL(true); }}
               style={{ border: 'none', background: '#FEF3C7', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', color: '#92400E', fontWeight: 500 }}>
               <Icons.Edit /> 编辑
