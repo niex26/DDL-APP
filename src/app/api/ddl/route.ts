@@ -168,20 +168,35 @@ export async function GET(request: NextRequest) {
         allDdls = allDdls.filter((ddl: Record<string, unknown>) => ddl.course_name === course_name);
       }
 
-      // Sort
+      // Sort (within each sort, expired/completed DDLs always go below active ones)
+      const now = new Date();
+      const getStatusWeight = (ddl: Record<string, unknown>): number => {
+        const isCompleted = (ddl.subscription as Record<string, unknown>)?.is_completed as boolean;
+        if (isCompleted) return 2; // 已完成 → 最底部
+        const deadline = new Date(ddl.deadline as string);
+        if (deadline < now) return 1; // 已过期 → 过期区
+        return 0; // 进行中 → 顶部
+      };
+
       if (sort === 'deadline') {
-        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) =>
-          new Date(a.deadline as string).getTime() - new Date(b.deadline as string).getTime()
-        );
+        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) => {
+          const wa = getStatusWeight(a), wb = getStatusWeight(b);
+          if (wa !== wb) return wa - wb;
+          return new Date(a.deadline as string).getTime() - new Date(b.deadline as string).getTime();
+        });
       } else if (sort === 'priority') {
         const priorityOrder: Record<string, number> = { urgent: 0, high: 1, medium: 2, normal: 2, low: 3 };
-        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) =>
-          (priorityOrder[a.priority as string] ?? 2) - (priorityOrder[b.priority as string] ?? 2)
-        );
+        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) => {
+          const wa = getStatusWeight(a), wb = getStatusWeight(b);
+          if (wa !== wb) return wa - wb;
+          return (priorityOrder[a.priority as string] ?? 2) - (priorityOrder[b.priority as string] ?? 2);
+        });
       } else {
-        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) =>
-          new Date(b.created_at as string).getTime() - new Date(a.created_at as string).getTime()
-        );
+        allDdls.sort((a: Record<string, unknown>, b: Record<string, unknown>) => {
+          const wa = getStatusWeight(a), wb = getStatusWeight(b);
+          if (wa !== wb) return wa - wb;
+          return new Date(b.created_at as string).getTime() - new Date(a.created_at as string).getTime();
+        });
       }
 
       // Add rating info for each DDL
@@ -296,11 +311,24 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const now = new Date();
     const result = (data || []).map((ddl: Record<string, unknown>) => ({
       ...ddl,
       subscription: subMap[ddl.id as string] || null,
       rating_info: ratingMap[ddl.id as string] || { avg: 0, count: 0, distribution: { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 } }
     }));
+
+    // 排序：未完成未过期(0) → 已过期未完成(1) → 已完成(2)
+    result.sort((a: Record<string, unknown>, b: Record<string, unknown>) => {
+      const aExpired = new Date(a.deadline as string) < now;
+      const bExpired = new Date(b.deadline as string) < now;
+      const aCompleted = (a.subscription as Record<string, unknown>)?.is_completed === true;
+      const bCompleted = (b.subscription as Record<string, unknown>)?.is_completed === true;
+
+      const aGroup = aCompleted ? 2 : (aExpired ? 1 : 0);
+      const bGroup = bCompleted ? 2 : (bExpired ? 1 : 0);
+      return aGroup - bGroup;
+    });
 
     return NextResponse.json({ ddls: result });
   } catch (err) {

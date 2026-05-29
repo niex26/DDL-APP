@@ -38,6 +38,33 @@ function startPushAlarmChecker() {
   console.log(`[PushAlarm] 定时推送检查已启动，间隔 ${CHECK_INTERVAL / 1000} 秒`);
 }
 
+// 服务端定时DDL清理：每6小时调用一次 /api/ddl/cleanup
+function startDDLAutoCleanup() {
+  const CLEANUP_INTERVAL = 6 * 60 * 60 * 1000; // 6小时
+
+  const cleanup = async () => {
+    try {
+      const response = await fetch(`http://localhost:${port}/api/ddl/cleanup`, { method: 'POST' });
+      const data = await response.json();
+      if (data.deleted > 0) {
+        console.log(`[DDLCleanup] 已清理 ${data.deleted} 条过期/已完成DDL`);
+      } else {
+        console.log(`[DDLCleanup] 检查完毕: ${data.message || '无需清理'}`);
+      }
+    } catch (err) {
+      console.error('[DDLCleanup] 定时清理失败:', err);
+    }
+  };
+
+  // 启动后延迟60秒开始第一次清理
+  setTimeout(() => {
+    cleanup();
+    setInterval(cleanup, CLEANUP_INTERVAL);
+  }, 60_000);
+
+  console.log(`[DDLCleanup] 定时清理已启动，间隔 ${CLEANUP_INTERVAL / 1000 / 3600} 小时`);
+}
+
 app.prepare().then(() => {
   const server = createServer(async (req, res) => {
     try {
@@ -61,5 +88,7 @@ app.prepare().then(() => {
     );
     // 启动推送闹铃定时检查
     startPushAlarmChecker();
+    // 启动DDL自动清理
+    startDDLAutoCleanup();
   });
 });
