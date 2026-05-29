@@ -17,15 +17,17 @@ export async function DELETE(
     }
 
     if (role === 'teacher') {
-      // 老师删除班级
-      const { error } = await supabase
+      // 老师删除班级 - 需验证是班级创建者
+      const { data: deleted, error } = await supabase
         .from('classes')
         .delete()
         .eq('id', classId)
-        .eq('teacher_id', user_id);
+        .eq('teacher_id', user_id)
+        .select('id')
+        .single();
 
-      if (error) {
-        return NextResponse.json({ error: '删除班级失败' }, { status: 500 });
+      if (error || !deleted) {
+        return NextResponse.json({ error: '只能删除自己创建的班级' }, { status: 403 });
       }
 
       return NextResponse.json({ success: true });
