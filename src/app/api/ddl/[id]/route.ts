@@ -116,7 +116,7 @@ export async function PUT(
       }
     }
 
-    // Public DDL: only creator (teacher) can edit description, priority, attachment, deadline, reminder_times
+    // Public DDL: only creator (teacher) can edit all fields
     // Private DDL: creator can edit all fields
     if (existingDdl.is_public) {
       // Verify the updater is the creator AND is a teacher

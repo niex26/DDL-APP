@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     const role = searchParams.get('role');
     const search = searchParams.get('search'); // 搜索老师的 teacher_code
 
-    // 搜索老师
+    // 搜索老师（通过teacher_code）
     if (search) {
       const { data: teacher, error } = await supabase
         .from('users')
@@ -32,7 +32,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: '获取班级信息失败' }, { status: 500 });
       }
 
-      return NextResponse.json({ teacher, classes: teacherClasses || [] });
+      // 不返回teacher.id给前端，避免用户ID泄露
+      const { id: _teacherId, ...safeTeacher } = teacher;
+      return NextResponse.json({ teacher: safeTeacher, classes: teacherClasses || [] });
     }
 
     if (!user_id) {

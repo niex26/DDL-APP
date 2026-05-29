@@ -6,6 +6,12 @@ import path from 'path';
 
 const execFileAsync = promisify(execFile);
 
+// 邮箱格式校验
+function isValidEmail(email: string): boolean {
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  return emailRegex.test(email);
+}
+
 async function sendEmailViaScript(email: string, code: string, type: string): Promise<{ status: string; message: string; code?: string }> {
   const scriptPath = path.join(process.cwd(), 'scripts', 'send_verify_email.py');
   try {
@@ -27,7 +33,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '缺少邮箱' }, { status: 400 });
     }
 
+    // 邮箱格式校验
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ error: '邮箱格式不正确' }, { status: 400 });
+    }
+
     if (action === 'send') {
+      // 频率限制：检查该邮箱最近1分钟内是否已发送验证码
+      const oneMinuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
+      const { data: recentCodes } = await supabase
+        .from('verification_codes')
+        .select('id, created_at')
+        .eq('email', email)
+        .gte('created_at', oneMinuteAgo)
+        .limit(1);
+
+      if (recentCodes && recentCodes.length > 0) {
+        return NextResponse.json({ error: '发送太频繁，请1分钟后再试' }, { status: 429 });
+      }
+
       // 生成6位数字验证码
       const verifyCode = String(Math.floor(100000 + Math.random() * 900000));
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5分钟有效

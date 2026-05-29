@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/storage/database/supabase-client';
 
 // POST /api/ddl/cleanup - 自动清理过期/已完成超过3天的DDL
@@ -6,8 +6,15 @@ import { supabase } from '@/storage/database/supabase-client';
 // 1. 私有DDL：过期3天 或 完成超过3天 → 自动删除
 // 2. 公有DDL（老师发布）：不自动删除，一直保留到截止日期后也保留
 // 3. 已完成DDL的alarm通知不触发（在alarm API中过滤）
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
+    // 简单认证：只允许服务端内部调用（通过header验证）
+    const authHeader = request.headers.get('x-cleanup-token');
+    const expectedToken = process.env.CLEANUP_TOKEN || 'ddl-cleanup-internal-2025';
+    if (authHeader !== expectedToken) {
+      return NextResponse.json({ error: '未授权' }, { status: 401 });
+    }
+
     const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
     const now = new Date().toISOString();
     let totalDeleted = 0;

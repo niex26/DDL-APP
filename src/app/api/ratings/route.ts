@@ -83,15 +83,49 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '评分范围 1.0 - 5.0' }, { status: 400 });
     }
 
-    // Check if DDL is public
+    // 评分精度校验：只允许0.5步长（1.0, 1.5, 2.0, ...5.0）
+    const roundedScore = Math.round(numScore * 2) / 2;
+    if (Math.abs(numScore - roundedScore) > 0.01) {
+      return NextResponse.json({ error: '评分只支持0.5步长（如1.0, 1.5, 2.0...5.0）' }, { status: 400 });
+    }
+
+    // Check if DDL is public and get class_id
     const { data: ddl } = await supabase
       .from('ddls')
-      .select('is_public')
+      .select('is_public, class_id, created_by')
       .eq('id', ddl_id)
       .single();
 
     if (!ddl?.is_public) {
       return NextResponse.json({ error: '私有DDL不可评分' }, { status: 403 });
+    }
+
+    // 验证评分者是否是该DDL所属班级的成员（或DDL创建者）
+    if (ddl.class_id) {
+      const isCreator = ddl.created_by === user_id;
+      if (!isCreator) {
+        const { data: membership } = await supabase
+          .from('class_members')
+          .select('user_id')
+          .eq('class_id', ddl.class_id)
+          .eq('user_id', user_id)
+          .maybeSingle();
+
+        // 也检查是否是该班级的老师
+        let isTeacherOfClass = false;
+        if (!membership) {
+          const { data: classInfo } = await supabase
+            .from('classes')
+            .select('teacher_id')
+            .eq('id', ddl.class_id)
+            .single();
+          isTeacherOfClass = classInfo?.teacher_id === user_id;
+        }
+
+        if (!membership && !isTeacherOfClass) {
+          return NextResponse.json({ error: '只有班级成员可以评分' }, { status: 403 });
+        }
+      }
     }
 
     const { data, error } = await supabase

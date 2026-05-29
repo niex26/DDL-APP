@@ -44,7 +44,10 @@ function startDDLAutoCleanup() {
 
   const cleanup = async () => {
     try {
-      const response = await fetch(`http://localhost:${port}/api/ddl/cleanup`, { method: 'POST' });
+      const response = await fetch(`http://localhost:${port}/api/ddl/cleanup`, {
+        method: 'POST',
+        headers: { 'x-cleanup-token': process.env.CLEANUP_TOKEN || 'ddl-cleanup-internal-2025' },
+      });
       const data = await response.json();
       if (data.deleted > 0) {
         console.log(`[DDLCleanup] 已清理 ${data.deleted} 条过期/已完成DDL`);

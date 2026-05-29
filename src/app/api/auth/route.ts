@@ -10,6 +10,12 @@ function generateTeacherCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
+// 邮箱格式校验
+function isValidEmail(email: string): boolean {
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  return emailRegex.test(email);
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -39,6 +45,11 @@ export async function POST(request: NextRequest) {
       const { email, password, teacher_code } = body;
       if (!email || !password) {
         return NextResponse.json({ error: '邮箱和密码不能为空' }, { status: 400 });
+      }
+
+      // 邮箱格式校验
+      if (!isValidEmail(email)) {
+        return NextResponse.json({ error: '邮箱格式不正确' }, { status: 400 });
       }
 
       // 先查邮箱对应的用户
@@ -77,6 +88,11 @@ export async function POST(request: NextRequest) {
 
       if (!name || !email || !password) {
         return NextResponse.json({ error: '姓名、邮箱和密码不能为空' }, { status: 400 });
+      }
+
+      // 邮箱格式校验
+      if (!isValidEmail(email)) {
+        return NextResponse.json({ error: '邮箱格式不正确' }, { status: 400 });
       }
 
       if (password.length < 6) {
@@ -174,6 +190,11 @@ export async function POST(request: NextRequest) {
 
       if (!email || !newPassword) {
         return NextResponse.json({ error: '邮箱和新密码不能为空' }, { status: 400 });
+      }
+
+      // 邮箱格式校验
+      if (!isValidEmail(email)) {
+        return NextResponse.json({ error: '邮箱格式不正确' }, { status: 400 });
       }
 
       if (newPassword.length < 6) {

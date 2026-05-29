@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/storage/database/supabase-client';
 
+// XSS过滤：移除HTML标签，转义特殊字符
+function sanitizeContent(content: string): string {
+  return content
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;')
+    .trim();
+}
+
 // GET /api/comments?ddl_id=xxx - 获取评论
 export async function GET(request: NextRequest) {
   try {
@@ -61,10 +72,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'DDL ID、用户ID和评论内容不能为空' }, { status: 400 });
     }
 
+    // 评论内容XSS过滤
+    const sanitizedContent = sanitizeContent(content);
+    if (!sanitizedContent) {
+      return NextResponse.json({ error: '评论内容不能为空' }, { status: 400 });
+    }
+
+    // 内容长度限制
+    if (sanitizedContent.length > 500) {
+      return NextResponse.json({ error: '评论内容不能超过500字' }, { status: 400 });
+    }
+
     // Check if DDL is public
     const { data: ddl } = await supabase
       .from('ddls')
-      .select('is_public, title, created_by')
+      .select('is_public, title, created_by, class_id')
       .eq('id', ddl_id)
       .single();
 
@@ -72,9 +94,37 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '私有DDL不可评论' }, { status: 403 });
     }
 
+    // 验证评论者是否是该DDL所属班级的成员（或DDL创建者）
+    if (ddl.class_id) {
+      const isCreator = ddl.created_by === user_id;
+      if (!isCreator) {
+        const { data: membership } = await supabase
+          .from('class_members')
+          .select('user_id')
+          .eq('class_id', ddl.class_id)
+          .eq('user_id', user_id)
+          .maybeSingle();
+
+        // 也检查是否是该班级的老师
+        let isTeacherOfClass = false;
+        if (!membership) {
+          const { data: classInfo } = await supabase
+            .from('classes')
+            .select('teacher_id')
+            .eq('id', ddl.class_id)
+            .single();
+          isTeacherOfClass = classInfo?.teacher_id === user_id;
+        }
+
+        if (!membership && !isTeacherOfClass) {
+          return NextResponse.json({ error: '只有班级成员可以评论' }, { status: 403 });
+        }
+      }
+    }
+
     const { data, error } = await supabase
       .from('comments')
-      .insert({ ddl_id, user_id, content, parent_id: parent_id || null })
+      .insert({ ddl_id, user_id, content: sanitizedContent, parent_id: parent_id || null })
       .select('*, users(name, role, avatar_url)')
       .single();
 
